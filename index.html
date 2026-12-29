@@ -76,10 +76,19 @@
   <div class="item">
     <div class="left">
       <div class="thumb" id="thumbK" onclick="pickImage('k')">表紙</div>
-      <div><div class="name">既刊（名取さなと幼なじみになりたかった本）</div><div class="price">500円</div><button class="thumbbtn" onclick="pickImage('k')">画像を設定</button></div>
+      <div><div class="name">既刊（幼なじみ）</div><div class="price">名取さなが幼なじみだったら楽しかったかもしれない本／500円</div><button class="thumbbtn" onclick="pickImage('k')">画像を設定</button></div>
     </div>
     <div class="qty">
       <button onclick="chg('k',-1)">−</button><div class="n" id="nK">0</div><button class="plus" onclick="chg('k',1)">＋</button>
+    </div>
+  </div>
+  <div class="item">
+    <div class="left">
+      <div class="thumb" id="thumbH" onclick="pickImage('h')">表紙</div>
+      <div><div class="name">既刊（一声）</div><div class="price">名取さなに一声かけられたい人生だった本／300円</div><button class="thumbbtn" onclick="pickImage('h')">画像を設定</button></div>
+    </div>
+    <div class="qty">
+      <button onclick="chg('h',-1)">−</button><div class="n" id="nH">0</div><button class="plus" onclick="chg('h',1)">＋</button>
     </div>
   </div>
   <input type="file" id="imgPicker" accept="image/*" style="display:none">
@@ -118,29 +127,30 @@
 
 <div class="card">
   <div class="label">この端末の累計（通信できない時の控え）</div>
-  <div class="shared" id="local">さなかき×0、既刊×0、合計0円</div>
+  <div class="shared" id="local">さなかき×0、既刊（幼なじみ）×0、既刊（一声）×0、合計0円</div>
   <button class="sub" onclick="copyLocal()">累計をコピー</button>
   <div class="msg" id="copyMsg"></div>
 </div>
 
 <script>
 var ENDPOINT = 'https://script.google.com/macros/s/AKfycbxfUf9I89__PwS8E4YEnZ6DoSIH7yZMWxYdQyc0AkR2jhFQsvfqnMcnO9y7k2QcPxrY/exec';
-var PRICE = { s: 300, k: 500 };
-var cart = { s: 0, k: 0 };
+var PRICE = { s: 300, k: 500, h: 300 };
+var cart = { s: 0, k: 0, h: 0 };
 var pay = null;
 var who = localStorage.getItem('c109_who') || '主';
 var token = localStorage.getItem('c109_token') || '';
-var localTotals = { s: 0, k: 0, total: 0 };
+var localTotals = { s: 0, k: 0, h: 0, total: 0 };
 var lastSale = null;
 var sending = false;
 
 function $(id){ return document.getElementById(id); }
 function yen(n){ return n.toLocaleString() + '円'; }
-function total(){ return cart.s*PRICE.s + cart.k*PRICE.k; }
+function total(){ return cart.s*PRICE.s + cart.k*PRICE.k + cart.h*PRICE.h; }
 
 function render(){
   $('nS').textContent = cart.s;
   $('nK').textContent = cart.k;
+  $('nH').textContent = cart.h;
   $('total').textContent = yen(total());
   var t = total();
   if (pay === 'exact') $('change').textContent = '0円';
@@ -149,7 +159,7 @@ function render(){
   $('whoMain').className = who === '主' ? 'on' : '';
   $('whoHelper').className = who === '売り子' ? 'on' : '';
   $('whoLabel').textContent = who;
-  $('local').textContent = 'さなかき×' + localTotals.s + '、既刊×' + localTotals.k + '、合計' + localTotals.total + '円';
+  $('local').textContent = 'さなかき×' + localTotals.s + '、既刊（幼なじみ）×' + localTotals.k + '、既刊（一声）×' + localTotals.h + '、合計' + localTotals.total + '円';
 }
 function chg(k,d){ cart[k] = Math.max(0, cart[k]+d); render(); }
 function setWho(w){ who = w; localStorage.setItem('c109_who', w); render(); }
@@ -167,7 +177,7 @@ function payManual(){
   document.querySelectorAll('.pay button').forEach(function(b){ b.className=''; });
   render();
 }
-function clearCart(){ cart = {s:0,k:0}; pay = null; $('payInput').value=''; document.querySelectorAll('.pay button').forEach(function(b){ b.className=''; }); render(); }
+function clearCart(){ cart = {s:0,k:0,h:0}; pay = null; $('payInput').value=''; document.querySelectorAll('.pay button').forEach(function(b){ b.className=''; }); render(); }
 
 function saveToken(){
   token = $('tokenInput').value.trim();
@@ -178,7 +188,7 @@ function saveToken(){
 }
 
 function showShared(t){
-  $('shared').innerHTML = 'さなかき <b>' + t.sanakaki + '部</b>／既刊 <b>' + t.kikan + '部</b><br>売上合計 <b>' + yen(t.total) + '</b>（会計 ' + t.count + '件）';
+  $('shared').innerHTML = 'さなかき <b>' + t.sanakaki + '部</b>／既刊（幼なじみ） <b>' + t.kikan + '部</b>／既刊（一声） <b>' + (t.kikan2 || 0) + '部</b><br>売上合計 <b>' + yen(t.total) + '</b>（会計 ' + t.count + '件）';
   $('sharedAt').textContent = '最終更新 ' + new Date().toLocaleTimeString('ja-JP');
 }
 
@@ -197,7 +207,7 @@ function postSale(sale){
   return fetch(ENDPOINT, {
     method: 'POST',
     headers: { 'Content-Type': 'text/plain' },
-    body: JSON.stringify({ token: token, name: sale.name, sanakaki: sale.s, kikan: sale.k, total: sale.total })
+    body: JSON.stringify({ token: token, name: sale.name, sanakaki: sale.s, kikan: sale.k, kikan2: sale.h, total: sale.total })
   }).then(function(r){ return r.json(); });
 }
 
@@ -206,7 +216,7 @@ function confirmSale(){
   var t = total();
   if (t === 0) { setMsg('部数が0です', true); return; }
   if (!token) { setMsg('先に合言葉を保存してください', true); return; }
-  var sale = { name: who, s: cart.s, k: cart.k, total: t };
+  var sale = { name: who, s: cart.s, k: cart.k, h: cart.h, total: t };
   sending = true;
   $('confirmBtn').disabled = true;
   $('confirmBtn').textContent = '送信中…';
@@ -217,7 +227,7 @@ function confirmSale(){
     $('confirmBtn').innerHTML = '会計確定（<span id="whoLabel">' + who + '</span>）';
     if (res.error) { setMsg('合言葉が合っていません。会計内容は保持しています', true); return; }
     lastSale = sale;
-    localTotals.s += sale.s; localTotals.k += sale.k; localTotals.total += sale.total;
+    localTotals.s += sale.s; localTotals.k += sale.k; localTotals.h += sale.h; localTotals.total += sale.total;
     $('undoBtn').style.display = 'block';
     clearCart(); render();
     showShared(res);
@@ -232,12 +242,12 @@ function confirmSale(){
 
 function undoLast(){
   if (!lastSale || sending) return;
-  var neg = { name: lastSale.name, s: -lastSale.s, k: -lastSale.k, total: -lastSale.total };
+  var neg = { name: lastSale.name, s: -lastSale.s, k: -lastSale.k, h: -lastSale.h, total: -lastSale.total };
   sending = true;
   postSale(neg).then(function(res){
     sending = false;
     if (res.error) { setMsg('取り消しに失敗しました', true); return; }
-    localTotals.s -= lastSale.s; localTotals.k -= lastSale.k; localTotals.total -= lastSale.total;
+    localTotals.s -= lastSale.s; localTotals.k -= lastSale.k; localTotals.h -= lastSale.h; localTotals.total -= lastSale.total;
     lastSale = null;
     $('undoBtn').style.display = 'none';
     render(); showShared(res);
@@ -251,7 +261,7 @@ function setMsg(text, isErr){
 }
 
 function copyLocal(){
-  var text = 'さなかき×' + localTotals.s + '、既刊×' + localTotals.k + '、合計' + localTotals.total + '円';
+  var text = 'さなかき×' + localTotals.s + '、既刊（幼なじみ）×' + localTotals.k + '、既刊（一声）×' + localTotals.h + '、合計' + localTotals.total + '円';
   if (navigator.clipboard) {
     navigator.clipboard.writeText(text).then(function(){
       $('copyMsg').className = 'msg ok'; $('copyMsg').textContent = 'コピーしました: ' + text;
@@ -288,10 +298,10 @@ $('imgPicker').addEventListener('change', function(){
   img.src = URL.createObjectURL(f);
 });
 function showThumb(k, url){
-  var el = $(k === 's' ? 'thumbS' : 'thumbK');
+  var el = $(k === 's' ? 'thumbS' : (k === 'k' ? 'thumbK' : 'thumbH'));
   el.innerHTML = url ? '<img src="' + url + '" alt="">' : '表紙';
 }
-['s','k'].forEach(function(k){
+['s','k','h'].forEach(function(k){
   var saved = localStorage.getItem('c109_img_' + k);
   if (saved) showThumb(k, saved);
 });
